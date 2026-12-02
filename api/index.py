@@ -469,8 +469,7 @@ HTML_TEMPLATE = r"""
                 <div id="fb-content"></div>
                 <div id="eval-details" style="font-size:12px;"></div>
              </div>
-             <button onclick="downloadReport()" style="width:100%; padding:12px; background:white; color:var(--blue); border:1px solid var(--blue); border-radius:8px; margin-top:15px; font-weight:bold;">📥 ดาวน์โหลดรายงาน</button>
-             <button onclick="location.reload()" style="width:100%; padding:15px; background:var(--blue); color:white; border:none; border-radius:8px; margin-top:10px;">เสร็จสิ้น (กลับหน้าหลัก)</button>
+             <button onclick="location.reload()" style="width:100%; padding:15px; background:var(--blue); color:white; border:none; border-radius:8px; margin-top:15px;">เสร็จสิ้น (กลับหน้าหลัก)</button>
         </div>
     </div>
 
@@ -824,28 +823,14 @@ HTML_TEMPLATE = r"""
 
                 var fb = $('fb-content');
                 fb.textContent = "";
-                lastReport = data;
-                var box = mk('div', null, "background:#f1f5f9; padding:15px; border-radius:8px; margin-bottom:15px; line-height:1.6; font-size:14px; text-align:left;");
-                if (data.summary && data.summary !== "-") box.appendChild(mk('p', data.summary, "margin:0 0 12px;"));
-                function fmtItems(arr) {
-                    return (arr || []).map(function (x) { return x.title + " (" + x.score + "/5)"; });
-                }
-                function addSection(title, color, items) {
-                    if (!items || !items.length) return;
-                    box.appendChild(mk('b', title, "color:" + color + ";"));
-                    var ul = mk('ul', null, "margin:4px 0 12px; padding-left:20px;");
-                    items.forEach(function (t) { ul.appendChild(mk('li', t)); });
-                    box.appendChild(ul);
-                }
-                addSection("🟢 จุดแข็ง", "var(--green)", data.strengths);
-                addSection("📈 หัวข้อที่ทำได้ดีที่สุด", "var(--green)", fmtItems(data.top_items));
-                addSection("🔴 จุดอ่อน", "var(--red)", data.weaknesses);
-                addSection("📉 หัวข้อที่คะแนนต่ำสุด", "var(--red)", fmtItems(data.low_items));
-                addSection("🧑‍🏫 จุดที่หัวหน้าช่วยพัฒนา", "var(--blue)", data.supervisor_points);
-                if (data.priority_focus) {
-                    box.appendChild(mk('div', "🎯 ควรพัฒนาก่อน: " + data.priority_focus,
-                        "background:#fef3c7; color:#92400e; padding:10px; border-radius:8px; font-weight:bold;"));
-                }
+                var box = mk('div', null, "background:#f1f5f9; padding:15px; border-radius:8px; margin-bottom:15px; line-height:1.6; font-size:14px; text-align:left; white-space:pre-wrap;");
+                [["🟢 จุดแข็ง:", "var(--green)", data.strengths],
+                 ["🔴 จุดอ่อน:", "var(--red)", data.weaknesses],
+                 ["💡 ข้อเสนอแนะ:", "var(--blue)", data.improvements]].forEach(function (it, idx) {
+                    box.appendChild(mk('b', it[0], "color:" + it[1] + ";"));
+                    box.appendChild(document.createTextNode(" " + (it[2] || "-")));
+                    if (idx < 2) box.appendChild(document.createTextNode("\n\n"));
+                });
                 fb.appendChild(box);
 
                 var det = $('eval-details');
@@ -872,41 +857,6 @@ HTML_TEMPLATE = r"""
                 btn.textContent = originalText;
                 updateStatus();
             }
-        }
-
-        // ---------- ดาวน์โหลดรายงาน (ไม่มีทรานสคริปต์บทสนทนา) ----------
-        var lastReport = null;
-        function downloadReport() {
-            var d = lastReport;
-            if (!d) return;
-            var L = [];
-            function sec(title, items) {
-                if (!items || !items.length) return;
-                L.push(title);
-                items.forEach(function (t, i) { L.push("  " + (i + 1) + ". " + t); });
-                L.push("");
-            }
-            L.push("รายงานผลการทดสอบ Sales Mastery Simulator");
-            L.push("พนักงาน: " + (d.staff || "-") + " | ลูกค้า: " + (d.customer || "-"));
-            L.push("คะแนนรวม: " + d.total + "/" + d.max_score + " (" + (d.passed ? "ผ่านเกณฑ์" : "ไม่ผ่านเกณฑ์") + ")");
-            L.push("");
-            if (d.summary && d.summary !== "-") { L.push("สรุปภาพรวม: " + d.summary); L.push(""); }
-            sec("จุดแข็ง", d.strengths);
-            sec("หัวข้อที่ทำได้ดีที่สุด", (d.top_items || []).map(function (x) { return x.title + " (" + x.score + "/5)"; }));
-            sec("จุดอ่อน", d.weaknesses);
-            sec("หัวข้อที่คะแนนต่ำสุด", (d.low_items || []).map(function (x) { return x.title + " (" + x.score + "/5)"; }));
-            sec("จุดที่หัวหน้าช่วยพัฒนา", d.supervisor_points);
-            if (d.priority_focus) { L.push("ควรพัฒนาก่อน: " + d.priority_focus); L.push(""); }
-            L.push("คะแนนรายข้อ (QC 17 ข้อ)");
-            (d.scores || []).forEach(function (s, i) { L.push("  " + (i + 1) + ". " + qcTitles[i] + ": " + s + "/5"); });
-            var blob = new Blob(["\ufeff" + L.join("\n")], {type: "text/plain;charset=utf-8"});
-            var a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = "sales-report-" + new Date().toISOString().slice(0, 10) + ".txt";
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
         }
 
         // ---------- สถิติย้อนหลัง ----------
@@ -1026,14 +976,6 @@ def chat():
         return err(GENERIC_AI_MSG, 500)
 
 
-def as_list(v, n=4):
-    if isinstance(v, str):
-        v = [v]
-    if not isinstance(v, list):
-        return []
-    return [str(x).strip() for x in v if str(x).strip()][:n]
-
-
 def parse_eval(text):
     m = re.search(r'\{.*\}', text, re.DOTALL)
     data = json.loads(m.group(0) if m else text)
@@ -1049,11 +991,9 @@ def parse_eval(text):
         scores.append(max(0, min(5, v)))
     return {
         "scores": scores,
-        "summary": str(data.get("summary") or "-"),
-        "strengths": as_list(data.get("strengths")),
-        "weaknesses": as_list(data.get("weaknesses")),
-        "supervisor_points": as_list(data.get("supervisor_points")),
-        "priority_focus": str(data.get("priority_focus") or "").strip(),
+        "strengths": str(data.get("strengths") or "-"),
+        "weaknesses": str(data.get("weaknesses") or "-"),
+        "improvements": str(data.get("improvements") or "-"),
     }
 
 
@@ -1080,10 +1020,9 @@ def evaluate():
 หัวข้อที่ไม่ได้ทำเลยในบทสนทนาให้ 0 คะแนน และประเมินจากสิ่งที่พนักงานพูดจริงเท่านั้น
 
 ลูกค้ารายนี้มีบุคลิก DISC แบบ {cust['disc']}
-รายงานนี้ใช้ให้หัวหน้าทีมนำไปโค้ชและพัฒนาพนักงาน ให้เขียนสั้น ชัด เจาะจง ไม่ทั่วไป
-อ้างอิงสิ่งที่พนักงานพูดจริงเป็นหลักฐานสั้นๆ (ไม่ต้องคัดลอกบทสนทนายาว)
-วิเคราะห์ด้วยว่าพนักงานปรับวิธีคุยให้เข้ากับบุคลิก DISC ของลูกค้าได้ดีเพียงใด
-รับมือข้อโต้แย้งต้นสาย ตอบคำถามกลางสาย และจัดการการปฏิเสธหลังปิดการขายได้ดีเพียงใด
+ในส่วน strengths, weaknesses และ improvements ให้วิเคราะห์ด้วยว่าพนักงานปรับวิธีคุยให้เข้ากับบุคลิกลูกค้าแบบนี้ได้ดีเพียงใด
+และยกตัวอย่างประโยคที่ควรพูดเพิ่มเติมให้เหมาะกับบุคลิกนั้น
+ให้วิเคราะห์เพิ่มด้วยว่าพนักงานรับมือข้อโต้แย้งต้นสาย ตอบคำถามกลางสาย และจัดการการปฏิเสธหลังปิดการขายได้ดีเพียงใด
 
 หัวข้อทั้ง 17 ข้อ (ตามลำดับ):
 {items}
@@ -1097,12 +1036,9 @@ def evaluate():
 
 ตอบกลับเป็น JSON เท่านั้น มีคีย์ดังนี้:
 - "scores": อาร์เรย์จำนวนเต็ม 17 ตัว (0-5) เรียงตามหัวข้อ 1-17 ตามที่พนักงานทำได้จริง
-- "summary": สรุปภาพรวมการสนทนา 1-2 ประโยค
-- "strengths": อาร์เรย์ข้อความ 2-3 ข้อ จุดแข็งที่เห็นจริง ข้อละ 1-2 ประโยค พร้อมสิ่งที่พนักงานพูดเป็นหลักฐาน
-- "weaknesses": อาร์เรย์ข้อความ 2-3 ข้อ จุดอ่อนที่เห็นจริง ข้อละ 1-2 ประโยค พร้อมผลกระทบต่อการขาย
-- "supervisor_points": อาร์เรย์ข้อความ 3 ข้อ สิ่งที่หัวหน้าควรทำเพื่อพัฒนาพนักงานคนนี้ เช่น หัวข้อที่ควรโค้ช วิธีโค้ช
-  ตัวอย่างประโยคที่ควรให้ฝึกพูด และโจทย์ฝึกซ้อมครั้งถัดไป
-- "priority_focus": ทักษะเดียวที่ควรพัฒนาก่อนเป็นอันดับแรก (1 ประโยค)"""
+- "strengths": จุดแข็งพร้อมเหตุผลประกอบ (3-4 ประโยค)
+- "weaknesses": จุดอ่อนพร้อมเหตุผลและแนวทางแก้ไข (3-4 ประโยค)
+- "improvements": ข้อเสนอแนะเพิ่มเติมเพื่อพัฒนาและปิดการขาย"""
 
         eval_data = generate(eval_prompt, EVAL_MODELS, json_mode=True, parse=parse_eval)
 
@@ -1110,14 +1046,7 @@ def evaluate():
         passed = total >= PASS_SCORE
         save_result(staff_name, cust["name"], eval_data["scores"], total, passed)
 
-        sc = eval_data["scores"]
-        ranked = sorted(range(17), key=lambda i: sc[i])
-        low_items = [{"title": QC_TITLES[i], "score": sc[i]} for i in ranked[:3]]
-        top_items = [{"title": QC_TITLES[i], "score": sc[i]} for i in reversed(ranked[-3:]) if sc[i] >= 3]
-
-        eval_data.update({"total": total, "passed": passed, "max_score": MAX_SCORE,
-                          "low_items": low_items, "top_items": top_items,
-                          "staff": staff_name, "customer": cust["name"]})
+        eval_data.update({"total": total, "passed": passed, "max_score": MAX_SCORE})
         return jsonify(eval_data)
 
     except AllModelsFailed as e:
